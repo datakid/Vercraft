@@ -6,16 +6,7 @@ function normalize(d){
  return {id:d.uid||d.id,project:d.projectId,name:d.name,url:d.url,created:d.created||d.createdAt,status:cap(d.readyState||d.state||'unknown'),env:d.customEnvironment?.slug||d.customEnvironmentId||cap(d.target||'preview'),custom:d.customEnvironmentId||d.customEnvironment?.id,branch:m[k+'CommitRef']||git.ref||'',message:m[k+'CommitMessage']||m.gitCommitMessage||'',sha:m[k+'CommitSha']||git.sha||''};
 }
 function vercel(token,team=''){
- async function call(path,method='GET',body){
-  const url=new URL('https://api.vercel.com/'+path);
-  if(team)url.searchParams.set('teamId',team);
-  let res;
-  try{res=await fetch(url,{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(45000)})}catch{throw Error('No response from Vercel. Check network and browser CORS policy. Refresh before retrying any changes.')}
-  const data=await res.json().catch(()=>null);
-  if(!res.ok)throw Error(`${res.status}: ${data?.error?.message||'Vercel rejected this request.'}`.replaceAll(token,'[redacted]'));
-  if(!data&&res.status!==204&&res.status!==202)throw Error('Unexpected response. Refresh to verify.');
-  return data;
- }
+ const call=(path,method='GET',body)=>dispatch({path,method,body,team,token});
  async function pages(path,key,progress){let cursor,rows=new Map(),seen=new Set();do{
   const result=await call(path+'?limit=100'+(cursor?'&until='+enc(cursor):''));
   if(!Array.isArray(result?.[key]))throw Error('Incomplete '+key+' response');
@@ -26,11 +17,18 @@ function vercel(token,team=''){
  return {
   scoped:id=>vercel(token,id),teams:()=>pages('v2/teams','teams'),
   projects:async()=> (await pages('v9/projects','projects')).map(p=>({name:p.name,id:p.id,live:p.targets?.production?.id})),
-  deployments:async progress=>(await pages('v7/deployments','deployments',progress)).map(normalize),
+  identity:async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token+'\n'+team)))).join('.'),
+  deployments:async (progress,unfinished)=>{
+   const history=new Map((unfinished?.items||[]).map(d=>[d.id,d])),seen=new Set();let cursor=unfinished?.cursor;
+   do{const result=await call('v7/deployments?limit=100'+(cursor?'&until='+enc(cursor):''));if(!Array.isArray(result?.deployments))throw Error('Incomplete history response');
+    for(const raw of result.deployments){const d=normalize(raw);history.set(d.id,d)}
+    cursor=result.pagination?.next;if(cursor&&seen.has(cursor))throw Error('Repeated deployment cursor');seen.add(cursor);progress(history,cursor);
+   }while(cursor);return [...history.values()]
+  },
   project:id=>call('v9/projects/'+enc(id)),
   domains:async id=>(await pages('v9/projects/'+enc(id)+'/domains','domains')).map(x=>x.name+'  '+(x.verified?'verified':'unverified')).join('\n'),
   logs:async id=>(await call('v3/deployments/'+enc(id)+'/events?limit=1000&follow=0')).map(e=>e.text||e.payload?.text).filter(Boolean).join('\n'),
-  bytes:async id=>{const files=await call('v6/deployments/'+enc(id)+'/files');let total=0,known=false;function walk(items){for(const f of items){if(Array.isArray(f.children))walk(f.children);else if(typeof f.size==='number'){total+=f.size;known=true}}}walk(files);return known?total:null},
+  bytes:async id=>{try{return await call('v6/deployments/'+enc(id)+'/files')}catch(e){if(/^404:/.test(e.message))return {bytes:null,types:{}};throw e}},
   change:(action,d)=>{
    const path='v13/deployments/'+enc(d.id);
    switch(action){
@@ -47,6 +45,6 @@ function vercel(token,team=''){
 function sample(){
  const projects=['atlas-web','orbit-api','ember-docs','wave-studio','pulse-dashboard','prism-ui'].map(name=>({id:name,name}));
  const entries=[['main','Polish landing page hero'],['feat/auth','Add token refresh flow'],['fix/sidebar','Fix mobile navigation'],['main','Update pricing page'],['feat/charts','Add usage breakdown'],['main','Refine button states'],['feat/search','Improve search results'],['main','Update API middleware'],['docs/setup','Clarify installation steps'],['fix/layout','Adjust mobile spacing'],['main','Improve dashboard speed'],['chore/deps','Upgrade dependencies']];
- const rows=Array.from({length:48},(_,i)=>{const p=projects[i%6],[branch,message]=entries[i%12],sha=((789425121+i*184957237)%4294967295).toString(16).padStart(8,'0'),id='dpl_'+['Qm7xK','Bv9nP','Gk3wZ','Tp5sL','Rx2cM','Yj8aD'][i%6]+sha.slice(-4),env=branch==='main'?'Production':'Preview',status=i===1||i===12?'Building':i%8===2?'Error':i%12===5?'Canceled':'Ready';if(env==='Production'&&status==='Ready'&&!p.live)p.live=id;return {project:p.id,name:p.name,id,env,status,branch,message,sha,created:Date.now()-60000*([2,5,12,28,45,60,120,180,245,320][i]||i*i*i),url:p.name+'-'+sha+'.vercel.app',bytes:Math.round((1+i%11)*1442000)}});
+ const rows=Array.from({length:248},(_,i)=>{const p=projects[i%6],[branch,message]=entries[i%12],sha=((789425121+i*184957237)%4294967295).toString(16).padStart(8,'0'),id='dpl_'+['Qm7xK','Bv9nP','Gk3wZ','Tp5sL','Rx2cM','Yj8aD'][i%6]+sha.slice(-4),env=branch==='main'?'Production':'Preview',status=i===1||i===12?'Building':i%8===2?'Error':i%12===5?'Canceled':'Ready';if(env==='Production'&&status==='Ready'&&!p.live)p.live=id;return {project:p.id,name:p.name,id,env,status,branch,message,sha,created:Date.now()-60000*([2,5,12,28,45,60,120,180,245,320][i]||Math.round((i-7)*139+Math.sin(i/4)*430)),url:p.name+'-'+sha+'.vercel.app',bytes:Math.round((1+i%11)*1442000),types:{Scripts:Math.round((1+i%11)*812000),Media:Math.round((1+i%11)*500000),Other:Math.round((1+i%11)*130000)}}});
  return {projects,rows};
 }
