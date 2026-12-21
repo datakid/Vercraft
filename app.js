@@ -1,53 +1,230 @@
-'use strict';
-const $=id=>document.getElementById(id), esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),dialog=$('dialog'),menu=$('menu'),down=icon('down');
-document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
-let {projects,rows}=sample(),api=null,teams=[],scope='',page=0,reverse=false,selected=new Set(),filtered=[],filters={},busy=false,toastTimer,stale=false;
-const perPage=12,workspace=()=>api?(teams.find(t=>t.id===scope)?.name||'Personal account'):'Demo workspace';
-let projectMap=new Map();
-const byId=id=>rows.find(d=>d.id===id),projectOf=d=>projectMap.get(d.project),live=d=>projectOf(d)?.live===d.id,active=d=>['Building','Initializing','Queued'].includes(d.status),eligible=d=>!live(d)&&!active(d)&&!!projectOf(d)&&['Error','Canceled','Ready'].includes(d.status);
-function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4200)}
-function modal(title,body,wide=false){menu.hidden=true;dialog.className=wide?'wide':'';dialog.innerHTML=`<div class="title">${esc(title)}<div class="grow"></div><button class="flat" id="close" aria-label="Close">${icon('close')}</button></div>${body}`;$('close').onclick=()=>dialog.close();if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
-dialog.oncancel=e=>{if(busy)e.preventDefault()};dialog.onclose=()=>{if(!dialog.open)dialog.replaceChildren()};
-function popup(anchor,items,search=false){
- const rect=anchor.getBoundingClientRect();menu.hidden=false;menu.innerHTML=(search?'<input placeholder="Find project…" aria-label="Find project">':'')+'<div></div>';const box=menu.lastElementChild;
- function update(q=''){box.replaceChildren();for(const [name,fn,prefix=''] of items){if(!name.toLowerCase().includes(q.toLowerCase()))continue;const b=document.createElement('button');b.innerHTML=prefix+esc(name);b.onclick=()=>{menu.hidden=true;fn()};box.append(b)}if(!box.children.length)box.innerHTML='<small>No matches</small>'}
- update();menu.style.left=Math.max(6,Math.min(innerWidth-menu.offsetWidth-8,rect.left))+'px';menu.style.top=Math.max(6,rect.bottom+menu.offsetHeight+8>innerHeight?rect.top-menu.offsetHeight-5:rect.bottom+5)+'px';if(search){menu.firstChild.focus();menu.firstChild.oninput=e=>update(e.target.value)}else menu.querySelector('button')?.focus({preventScroll:true});
+import {icon} from './icons.js'
+import {transport} from './transport.js'
+import {vercel} from './api.js'
+import {$,node,button,modal,job,confirmAction,eligible,deleteBatch} from './control.js'
+
+function theme(dark){document.documentElement.classList.toggle('dark',dark);icon($('theme'),dark?'sun':'moon')}
+try{theme(sessionStorage.getItem('vercraft.tab.theme')==='dark')}catch{}
+$('theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');theme(dark);try{sessionStorage.setItem('vercraft.tab.theme',dark?'dark':'light')}catch{}}
+$('show').onclick=()=>{const show=$('token').type==='password';$('token').type=show?'text':'password';$('show').setAttribute('aria-label',show?'Hide token':'Show token');$('show').style.color=show?'var(--blue)':''}
+$('help').onclick=()=>modal('Keyboard shortcuts',node('pre','/        Search deployments\nj / k    Next / previous row\nx        Toggle selection\nShift    Click to select a range\nDelete   Review selected deletions\nEsc      Close dialog or drawer'),node('p','Connect and select a project to use these shortcuts. Presets replace your selection. Only loaded matches are selected.'))
+$('activity').onclick=()=>$('drawer').hidden=!$('drawer').hidden
+$('close').onclick=()=>$('drawer').hidden=true
+let net,workspace,p,view,rows=[],focus,anchor,query='',searchTimer,mutating=false,selectable=0,checked=0
+const spaces=new Map(),day=86400000
+function activate(){
+ $('entry').hidden=true;document.body.classList.add('connected')
+ for(const id of ['console','activity','teams','exit'])$(id).hidden=false
+ $('status').className='online';$('status').textContent='Connected';$('token').value=''
 }
-document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)){menu.hidden=true;menu.replaceChildren()}});window.addEventListener('resize',()=>menu.hidden=true);window.addEventListener('scroll',()=>menu.hidden=true);
-let theme='Dark';const media=matchMedia('(prefers-color-scheme:dark)');function applyTheme(){document.documentElement.classList.toggle('dark',theme==='Dark'||theme==='System'&&media.matches);$('theme').innerHTML=icon(({System:'monitor',Light:'moon',Dark:'sun'})[theme]);$('theme').title='Theme: '+theme;saveView()}media.onchange=applyTheme;applyTheme();$('theme').onclick=()=>popup($('theme'),['System','Light','Dark'].map((x,i)=>[x,()=>{theme=x;applyTheme()},icon(['monitor','sun','moon'][i])]));
-const fmtSize=n=>n==null?'Unavailable':(n/1048576).toFixed(2)+' MiB';
-function ago(d){const m=Math.floor((Date.now()-d.created)/60000);return m<1?'Just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago'}
-function reset(){filters={};$('query').value='';changeFilter()}
-function changeFilter(){selected.clear();page=0;render()}
-function render(){
- projectMap=new Map(projects.map((p,index)=>{p.index=index;return [p.id,p]}));
- $('workspace').innerHTML=(api?icon('folder'):'<span class="demo"></span>')+`<b>${esc(workspace())}</b>`+down;
- $('account').innerHTML='<svg viewBox="0 0 20 20"><path fill="currentColor" d="M10 2 20 19H0z"/></svg>'+(api?'Disconnect':'Connect Vercel');
- const q=$('query').value.trim().toLowerCase(),rules=Object.entries(filters);filtered=rows.filter(d=>rules.every(([k,v])=>!v||d[k]===v)&&(!q||[d.id,d.url,d.name,d.branch,d.message,d.sha,d.env,d.status].join(' ').toLowerCase().includes(q)));
- if(reverse)filtered.reverse();
- dashboard();
- for(const [key,label] of [['project','All projects'],['status','Status'],['env','Environment']]){
- const btn=$(key),v=filters[key];btn.innerHTML=icon(key)+`<b>${esc(key==='project'&&v?projects.find(p=>p.id===v)?.name:v||label)}</b>`+down;btn.classList.toggle('soft',!!v);
- btn.onclick=()=>{const opts=key==='project'?projects.map(p=>[p.id,p.name]):[...new Set(rows.map(d=>d[key]))].map(x=>[x,x]);popup(btn,[['',key==='project'?label:'All '+(key==='status'?'statuses':'environments')],...opts].map(([val,text])=>[text,()=>{filters[key]=val;changeFilter()},(v||'')===val?icon('check'):'']),key==='project')};}
- const max=Math.max(0,Math.ceil(filtered.length/perPage)-1);page=Math.min(page,max);const start=page*perPage,shown=filtered.slice(start,start+perPage);
- $('list').innerHTML=shown.map((d,i)=>`<div class="row ${selected.has(d.id)?'selected':''}" data-index="${i}"><input type="checkbox" aria-label="Select ${esc(d.id)}" ${selected.has(d.id)?'checked':''}><div class="project">${logo(projectOf(d)?.index??0)}<div><div class="cut">${esc(d.name)}</div><div class="sub"><code>${esc(d.id.replace(/^dpl_/,'' ).slice(0,10))}</code></div></div></div><span class="pill ${esc(d.status)}">${esc(d.status)}</span><div class="env">${icon(d.env==='Production'?'globe':'env')}<span class="cut">${esc(d.env)}</span>${live(d)?'<span title="Current production">'+icon('live')+'</span>':''}</div><div class="git"><div>${icon('branch')}<span class="cut">${esc(d.branch||'No branch')}</span></div><div class="sub"><code>${esc(d.sha.slice(0,7))}</code><span>${esc(d.message||'Manual deployment')}</span></div></div><span class="size">${size(d.bytes)}</span><span class="time" title="${new Date(d.created).toLocaleString()}">${ago(d)}</span><button class="more flat" aria-label="Actions for ${esc(d.id)}">${icon('more')}</button></div>`).join('')||'<div class="empty">No matching deployments. <button id="reset">Clear filters</button></div>';
- if($('reset'))$('reset').onclick=reset;
- [...$('list').querySelectorAll('.row')].forEach((row,i)=>{const d=shown[i];row.onclick=e=>{if(e.target.closest('button'))return actions(row.lastElementChild,d);if(e.target.closest('input')){toggle(d);return}details(d)}});
- $('paging').innerHTML=`${filtered.length?start+1:0}–${start+shown.length} of ${filtered.length}<div class="grow"></div><button id="prev" ${page?'':'disabled'}>Previous</button><button id="next" ${page===max?'disabled':''}>Next</button>`;
- $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);function go(n){page+=n;render();document.querySelector('.tools').scrollIntoView({block:'start'})}
- $('all').checked=!!filtered.length&&selected.size===filtered.length;$('all').indeterminate=!!selected.size&&!$('all').checked;$('all').disabled=!filtered.length;
- const bar=$('selection');bar.hidden=!selected.size;bar.innerHTML=`<b>${selected.size} selected</b><div class="grow"></div><button id="clear">Clear</button><button id="batch" class="danger">${icon('trash')} Review deletion</button>`;$('clear').onclick=()=>{selected.clear();render()};$('batch').onclick=()=>review('Delete',rows.filter(d=>selected.has(d.id)));
- saveView();$('notice').textContent=refreshing&&!stale?'Refreshing workspace…':stale?'Refresh required before more changes. Data may be out of date.':'';
+$('connect').onsubmit=async e=>{
+ e.preventDefault();if($('submit').disabled)return
+ const token=$('token').value.trim(),id=$('team').value.trim()
+ if(!token)return $('error').textContent='Enter a Vercel access token.'
+ $('error').textContent='';$('submit').disabled=true;$('submit').querySelector('span').textContent='Connecting…'
+ net=transport(token,s=>$('pause').textContent=s?`Rate limit · ${s}s`:'')
+ try{
+  const base=vercel(net),first=id?{items:[{id,name:id}]}:await base.teams()
+  const teams=first.items.length?first.items:[{id:'',name:'Personal'}]
+  $('teams').replaceChildren(...teams.map(t=>new Option(t.name||t.slug,t.id)))
+  await openSpace(teams[0].id,true)
+  if(first.next)moreTeams(base,first.next)
+ }catch(err){net.close();spaces.clear();$('error').textContent=err.message}
+ finally{$('submit').disabled=false;$('submit').querySelector('span').textContent='Connect to Vercel'}
 }
-function toggle(d){if(selected.has(d.id))selected.delete(d.id);else selected.add(d.id);render()}
-$('query').oninput=changeFilter;$('all').onchange=e=>{selected=new Set(e.target.checked?filtered.map(d=>d.id):[]);render()};$('sort').onclick=()=>{reverse=!reverse;$('sort').querySelector('svg').style.transform=reverse?'rotate(180deg)':'';page=0;render()};
-function actions(btn,d){const opts=[['View details',()=>details(d)],['Build logs',()=>logs(d)],[selected.has(d.id)?'Deselect':'Select',()=>toggle(d)]];for(const action of active(d)?['Cancel build']:['Redeploy',...(d.status==='Ready'&&!live(d)?[d.env==='Production'?'Rollback':'Promote']:[]),...(eligible(d)?['Delete']:[])])opts.push([action,()=>review(action,[d])]);popup(btn,opts)}
-function info(d){return `${d.name} · ${d.status} · ${d.env}${live(d)?' · Current':''}\n${d.id}\n${d.url||''}\n${new Date(d.created).toLocaleString()}\n${d.branch} ${d.sha}\n${d.message}\nListed file size: ${fmtSize(d.bytes)}${d.types?'\n'+Object.entries(d.types).map(([k,v])=>k+': '+fmtSize(v)).join('\n'):''}`}
-function details(d){modal(d.name,`<pre>${esc(info(d))}</pre><div class="flex" style="flex-wrap:wrap"><button id="log">Build logs</button><button id="inspectSize">Inspect files</button><button id="choose">${selected.has(d.id)?'Deselect':'Select'}</button></div><div id="choices"></div>`);$('inspectSize').onclick=()=>inspectSize(d);$('log').onclick=()=>logs(d);$('choose').onclick=()=>{dialog.close();toggle(d)};for(const a of active(d)?['Cancel build']:['Redeploy',...(d.status==='Ready'&&!live(d)?[d.env==='Production'?'Rollback':'Promote']:[]),...(eligible(d)?['Delete']:[])]){const b=document.createElement('button');b.className='option'+(a==='Delete'?' danger':'');b.textContent=a;$('choices').append(b);b.onclick=()=>review(a,[d])}}
-async function logs(d){modal('Build logs','<pre id="out">Loading…</pre>',true);const out=$('out');try{out.textContent=api?(await api.logs(d.id)||'No logs available.'):'Demo workspace — connect to view actual build logs.'}catch(e){out.textContent=e.message}}
-function pick(test){selected=new Set(filtered.filter(d=>eligible(d)&&test(d)).map(d=>d.id));page=0;render();dialog.close();toast(selected.size+' eligible deployments selected across filtered pages')}
-function keep(n){const protectedIds=new Set(),counts=new Map();for(const d of rows){const i=counts.get(d.project)||0;if(i<n)protectedIds.add(d.id);counts.set(d.project,i+1)}pick(d=>!protectedIds.has(d.id))}
-$('smart').onclick=()=>popup($('smart'),[['Keep latest per project',()=>keep(1)],['Keep latest ready per project',()=>{const seen=new Set(),saved=new Set();for(const d of rows)if(d.status==='Ready'&&!seen.has(d.project)){seen.add(d.project);saved.add(d.id)}pick(d=>!saved.has(d.id))}],['Keep latest N per project…',()=>numberPrompt('Keep latest per project','Keep this many newest deployments per project, then select older matches.',3,keep)],['Failed & canceled',()=>pick(d=>['Error','Canceled'].includes(d.status))],['Preview deployments',()=>pick(d=>d.env==='Preview')],['Older than…',()=>numberPrompt('Select older deployments','Minimum age in days',30,n=>pick(d=>d.created<Date.now()-n*86400000))],['Select by file size…',()=>numberPrompt('Select by file size',`Minimum listed file size in MiB. Scans ${filtered.filter(eligible).length} eligible matches, one request each. Sizes can be partial or unavailable. Shared files mean this is not reclaimable storage.`,1,scan,0)]]);
-function numberPrompt(title,desc,n,fn,min=1){modal(title,`<p>${esc(desc)}</p><input class="field" type="number" id="number" min="${min}" required value="${n}"><p>Applies across all filtered pages. Skips known current production deployments and active builds.</p><button id="apply" class="primary">${fn===scan?'Scan and select':'Select matches'}</button>`);$('apply').onclick=()=>{if($('number').reportValidity())fn(+$('number').value)}}
-function lock(text,stop){busy=true;modal('Vercraft',`<p id="progress">${esc(text)}</p>${stop?'<button id="stop">Stop after current request</button>':''}`);$('close').hidden=true;if(stop)$('stop').onclick=()=>{stop();$('stop').disabled=true}}
-async function scan(n){if(refreshing)return modal('Refreshing','<p>Wait for the refresh to finish before scanning.</p>');const items=filtered.filter(eligible);let stopped=false,count=0;lock('Scanning…',()=>stopped=true);try{for(const d of items){if(stopped)break;$('progress').textContent=`Scanning ${++count} of ${items.length}`;if(api&&d.bytes===undefined){Object.assign(d,await api.bytes(d.id));saveSize(d)}}if(!stopped){pick(d=>d.bytes!=null&&d.bytes>=n*1048576);toast(`${selected.size} selected · ${items.filter(d=>d.bytes==null).length} sizes unavailable`) }else {dialog.close();render()}}catch(e){render();modal('Scan interrupted',`<p>${esc(e.message)}</p>`)}finally{busy=false}}
+async function moreTeams(api,cursor){
+ const task=job('Workspaces'),seen=new Set()
+ try{while(cursor&&!seen.has(cursor)){seen.add(cursor);const page=await api.teams(cursor);for(const t of page.items)$('teams').add(new Option(t.name||t.slug,t.id));cursor=page.next}task.finish('Loaded')}catch(e){task.finish(e.message,true)}
+}
+$('exit').onclick=()=>{if(!mutating||confirm('Disconnect? Pending work will stop. Submitted operations may still complete.')){net.close();location.reload()}}
+$('teams').onchange=()=>openSpace($('teams').value,false)
+async function openSpace(id,initial){
+ p=view=focus=null;rows=[];$('filter').value='';$('console').classList.remove('chosen');$('details').classList.remove('open')
+ if(!spaces.has(id))spaces.set(id,{api:vercel(net,id),projects:new Map()})
+ const w=workspace=spaces.get(id);projects();update()
+ if(w.loaded||w.busy)return
+ w.busy=true;const task=job('Projects · '+$('teams').selectedOptions[0].text)
+ const seen=new Set()
+ try{
+  do{
+   const page=await w.api.projects(w.cursor)
+   for(const data of page.items)if(!w.projects.has(data.id))w.projects.set(data.id,{id:data.id,name:data.name,live:data.targets?.production?.id,api:w.api,views:new Map(),removed:new Set(),selected:new Map()})
+   if(initial){activate();initial=false}
+   w.loaded=true;w.cursor=page.next
+   if(w===workspace)projects()
+   task.update(w.projects.size+' projects');if(w.cursor&&seen.has(w.cursor))throw Error('Repeated projects cursor');seen.add(w.cursor)
+  }while(w.cursor)
+  task.finish(w.projects.size+' projects')
+ }catch(e){task.finish(e.message,!initial);if(initial){task.box.remove();throw e}w.loaded=false;task.box.append(button('Retry projects',()=>{if(w===workspace)openSpace(id,false);else $('teams').focus()}))}
+ finally{w.busy=false}
+}
+function projects(){
+ const q=$('filter').value.toLowerCase(),list=[]
+ for(const item of workspace.projects.values())if(item.name.toLowerCase().includes(q))list.push(button(item.name,()=>choose(item),item===p?'active':''))
+ $('projects').replaceChildren(...list.length?list:[node('p',workspace.loaded?'No matching projects':'Loading…')])
+}
+$('filter').oninput=projects
+$('browse').onclick=()=>$('console').classList.remove('chosen')
+function choose(item){
+ p=item;projects();$('console').classList.add('chosen');$('details').classList.remove('open')
+ for(const k of ['search','state','target','days'])$(k).value=''
+ query='';switchView()
+}
+function switchView(){
+ if(!p||!$('days').checkValidity())return
+ const target=$('target').value,state=$('state').value,days=Number($('days').value),key=[target,state,days].join(':')
+ focus=anchor=null;$('viewport').scrollTop=0
+ if(!p.views.has(key))p.views.set(key,{key,params:{target,state,until:days?Date.now()-days*day:null},items:new Map()})
+ view=p.views.get(key);update();if(!view.loaded&&!view.busy)load(p,view)
+}
+for(const k of ['target','state','days'])$(k).onchange=switchView
+async function load(project,v,refresh=false){
+ if(v.busy)return
+ const t=job((refresh?'Refresh':'Deployments')+' · '+project.name)
+ v.busy=true;v.error='';if(view===v)update()
+ try{
+  const seen=new Set()
+  do{
+   const until=refresh?v.params.until:v.next||v.params.until
+   if(seen.has(String(until)))throw Error('Repeated deployment cursor');seen.add(String(until))
+   const result=await project.api.deployments(project.id,{...v.params,until})
+   if(refresh){
+    const boundary=result.next?Math.min(...result.items.map(d=>d.created)):-Infinity
+    for(const old of v.items.values())if(old.created>boundary&&!result.items.some(d=>d.id===old.id)){
+     v.items.delete(old.id);project.selected.delete(old.id)
+    }
+   }
+   for(const d of result.items)if(!project.removed.has(d.id)){
+    v.items.set(d.id,d);if(project.selected.has(d.id))project.selected.set(d.id,d)
+   }
+   if(!refresh){v.next=result.next;v.loaded=true}
+   t.update(v.items.size+' loaded');if(v===view)update()
+   if(refresh||!v.next)break
+   await new Promise(resolve=>setTimeout(resolve,16))
+  }while(true)
+  t.finish(v.items.size+' loaded')
+ }catch(e){v.error=e.message;t.finish(e.message,true)}
+ finally{v.busy=false;if(view===v)update()}
+}
+async function refresh(project){
+ const task=job('Production target · '+project.name)
+ if(project===p&&view&&!view.busy)load(p,view,view.loaded&&!view.next)
+ try{
+  const data=await project.api.project(project.id)
+  project.live=data.targets?.production?.id;project.selected.delete(project.live)
+  if(p===project)update()
+  task.finish('Updated')
+ }catch(e){task.finish(e.message,true)}
+}
+$('refresh').onclick=()=>{if(p&&view)refresh(p)}
+$('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=$('search').value.trim().toLowerCase();anchor=null;$('viewport').scrollTop=0;update()},120)}
+function update(){
+ rows=view?[...view.items.values()].filter(d=>!query||d.search.includes(query)).sort((a,b)=>b.created-a.created):[]
+ if(!rows.some(d=>d.id===focus))focus=rows[0]?.id
+ $('title').textContent=p?.name||'Deployments';$('hint').textContent=view?`${rows.length} matches · ${view.items.size} loaded${view.busy?' · Loading…':view.error?' · '+view.error:''}`:'Choose a project to view deployments.'
+ $('refresh').disabled=!view||view.busy
+ for(const k of ['search','state','target','days'])$(k).disabled=!p
+ $('rows').style.height=rows.length*36+'px';draw();totals();details()
+}
+function ago(d){const s=Math.max(0,(Date.now()-d.created)/1000);return s<60?'now':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'}
+function draw(){
+ const box=$('viewport'),start=Math.max(0,Math.floor(box.scrollTop/36)-2),end=Math.min(rows.length,start+Math.ceil(box.clientHeight/36)+5),frag=document.createDocumentFragment()
+ for(let i=start;i<end;i++){
+  const d=rows[i],el=node('div','','row'+(d.id===focus?' focus':'')),check=node('input','')
+  el.style.top=i*36+'px';el.dataset.i=i;check.type='checkbox';check.checked=p.selected.has(d.id);check.disabled=!eligible(p,d);check.setAttribute('aria-label','Select '+d.id)
+  el.append(check,node('i','',d.id===p.live?'rail live':'rail'),node('span',d.status,d.status),node('span',d.message||d.sha||d.id),node('span',d.branch||'—'),node('span',d.env),node('span',ago(d)))
+  frag.append(el)
+ }
+ $('rows').replaceChildren(frag)
+}
+let frame
+$('viewport').onscroll=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+new ResizeObserver(draw).observe($('viewport'))
+function totals(recount=true){
+ if(recount){selectable=checked=0;for(const d of rows)if(eligible(p,d)){selectable++;if(p.selected.has(d.id))checked++}}
+ const count=p?.selected.size||0
+ $('count').textContent=count+' selected'+(count>checked?` (${count-checked} hidden)`:'')
+ $('all').checked=!!selectable&&checked===selectable;$('all').indeterminate=checked>0&&checked<selectable;$('all').disabled=!selectable
+ $('delete').disabled=!count||mutating;$('clear').disabled=!count
+ for(const k of ['keep','failed','older'])$(k).disabled=!rows.length
+}
+function toggle(i,range){
+ const d=rows[i];if(!d||!eligible(p,d))return
+ const value=!p.selected.has(d.id),a=range?rows.findIndex(r=>r.id===anchor):-1
+ for(let j=a<0?i:Math.min(a,i);j<=Math.max(i,a);j++){
+  const r=rows[j];if(!eligible(p,r)||value===p.selected.has(r.id))continue
+  if(value)p.selected.set(r.id,r);else p.selected.delete(r.id)
+  checked+=value?1:-1
+  const el=$('rows').querySelector(`[data-i="${j}"] input`);if(el)el.checked=value
+ }
+ anchor=d.id;totals(false)
+}
+$('rows').onclick=e=>{const el=e.target.closest('.row');if(!el)return;const i=+el.dataset.i;if(e.target.matches('input')||e.shiftKey)toggle(i,e.shiftKey);else{focus=rows[i].id;draw();details();$('details').classList.add('open')}}
+function select(test){p.selected.clear();for(const [i,d] of rows.entries())if(eligible(p,d)&&test(d,i))p.selected.set(d.id,d);anchor=null;draw();totals()}
+$('all').onchange=()=>select(()=>$('all').checked)
+$('clear').onclick=()=>select(()=>false)
+$('failed').onclick=()=>select(d=>d.status==='Error')
+$('older').onclick=()=>{const n=+$('age').value;if(n>0&&$('age').reportValidity())select(d=>d.env==='Preview'&&d.created<Date.now()-n*day)}
+$('keep').onclick=()=>{const n=+$('latest').value;if(n>0&&$('latest').reportValidity())select((d,i)=>i>=n)}
+function details(){
+ const box=$('details'),d=rows.find(r=>r.id===focus),project=p
+ box.replaceChildren(button('Back to list',()=>box.classList.remove('open')));box.firstChild.id='hideDetail'
+ box.append(node('h2','Deployment details'))
+ if(!d){box.append(node('p','Select a deployment to inspect its build and actions.'));return}
+ box.append(node('strong',d.message||d.name),node('div',d.id,'id'))
+ const dl=node('dl','');box.append(dl)
+ for(const [k,v] of Object.entries({Status:d.status,Environment:d.env+(d.id===p.live?' · Live':''),Branch:d.branch,Commit:d.sha,Created:new Date(d.created).toLocaleString()}))dl.append(node('dt',k),node('dd',v||'—',k==='Commit'?'id':''))
+ if(/^[a-z0-9.-]+$/i.test(d.url||'')){const link=node('a','Open ↗');link.href='https://'+d.url;link.target='_blank';link.rel='noopener noreferrer';box.append(link)}
+ box.append(button('Logs',async()=>{
+  const task=job('Logs · '+d.id);$('drawer').hidden=false
+  try{const text=await project.api.logs(d.id);task.finish('Loaded');task.box.append(node('pre',text||'No logs available'))}catch(e){task.finish(e.message,true)}
+ }))
+ const actions=['Redeploy'];if(d.id!==p.live&&d.status==='Ready')actions.unshift(d.env==='Production'?'Rollback':'Promote')
+ if(eligible(p,d))actions.push('Delete')
+ for(const a of actions){const b=button(a,()=>review(project,a,[d]),a==='Delete'?'danger':'');b.disabled=mutating;box.append(b)}
+}
+function changed(project,d,restore=false){
+ if(d){
+  project.selected.delete(d.id)
+  if(restore)project.removed.delete(d.id);else project.removed.add(d.id)
+  for(const v of project.views.values()){
+   v.deleted??=new Set()
+   if(restore){if(v.deleted.delete(d.id))v.items.set(d.id,d)}else if(v.items.delete(d.id))v.deleted.add(d.id)
+  }
+ }
+ if(project===p){
+  if(!d||restore)update()
+  else if(!project.pending){project.pending=requestAnimationFrame(()=>{project.pending=0;if(project===p)update()})}
+ }
+}
+$('delete').onclick=()=>review(p,'Delete',[...p.selected.values()])
+function review(project,action,items){
+ if(mutating||!items.length)return
+ if(project.api!==workspace.api)return modal('Different workspace',node('p','Switch back to the original workspace before retrying.'))
+ confirmAction(action,items,async()=>{
+  if(mutating)return
+  mutating=true;$('teams').disabled=true;totals();details();$('drawer').hidden=false
+  try{
+   if(action==='Delete')await deleteBatch(project.api,project,items,changed,failed=>review(project,'Delete',failed))
+   else{
+    const d=items[0],task=job(action+' · '+d.id)
+    try{await project.api.change(action,d);task.finish('Submitted');refresh(project)}catch(e){task.finish(e.message,true)}
+   }
+  }finally{mutating=false;$('teams').disabled=false;totals();details()}
+ })
+}
+document.addEventListener('keydown',e=>{
+ if($('dialog').open)return
+ if(e.key==='Escape'){$('drawer').hidden=true;$('details').classList.remove('open');document.activeElement.blur();return}
+ if(!p||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input:not([type=checkbox]),select'))return
+ const i=rows.findIndex(d=>d.id===focus)
+ if(e.key==='/'){e.preventDefault();$('search').focus()}
+ if(e.key==='Delete')$('delete').click()
+ if(e.key==='x')toggle(i,false)
+ if((e.key==='j'||e.key==='k')&&rows.length){
+  const next=Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1))),box=$('viewport');focus=rows[next].id
+  if(next*36<box.scrollTop)box.scrollTop=next*36
+  else if((next+2)*36>box.scrollTop+box.clientHeight)box.scrollTop=(next+2)*36-box.clientHeight
+  draw();details()
+ }
+})

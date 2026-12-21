@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" fill="none" stroke="#2b4bff" stroke-linejoin="round">
+<defs>
+<pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4"/></pattern>
+<pattern id="mesh" width="48" height="24" patternUnits="userSpaceOnUse"><path d="m0 0 48 24M0 24 48 0" stroke-width=".7"/></pattern>
+<g id="plate" stroke-width="1.6"><path fill="#e9edff" d="M84 0v14l156 78 156-78V0Z"/><path fill="url(#shade)" d="M84 0v14l156 78V78Z"/><path fill="#f3efe6" d="m84 0 156-78L396 0 240 78Z"/><path d="M256 77l25-12m4-2 4-2m4-2 4-2" stroke-width="3"/></g>
+<g id="pin"><circle r="5" fill="#f3efe6" stroke-width="2"/></g>
+<path id="cross" d="M-6 0H6M0-6V6"/>
+</defs>
+<g stroke-width=".8" opacity=".65"><path stroke-dasharray="4 5" d="M84 76v315M396 76v315M240 20v435M162 100v313M318 100v313"/><path d="m34 349 412-206M34 143l412 206M34 238l412 206M34 444l412-206M34 51l412 206M34 257 446 51"/><use href="#cross" x="84" y="366"/><use href="#cross" x="396" y="366"/><use href="#cross" x="240" y="51"/><use href="#cross" x="240" y="438"/></g>
+<use href="#plate" y="336"/><path d="m84 336 156-78 156 78-156 78z" fill="url(#mesh)"/>
+<use href="#plate" y="239"/><g stroke-width="2"><path d="m141 240 100 50 100-50M186 217l101 50m-93 0 100-50M240 242l-50 25"/><use href="#pin" x="141" y="240"/><use href="#pin" x="241" y="290"/><use href="#pin" x="341" y="240"/><use href="#pin" x="194" y="267"/><use href="#pin" x="287" y="267"/><use href="#pin" x="237" y="242"/></g>
+<use href="#plate" y="139"/><path fill="#2b4bff" d="m84 139 156-78 156 78-156 78z"/><path stroke="#f3efe6" opacity=".7" d="m96 139 144-72 144 72-144 72z"/><path d="m210 103-22 80 133-29z" fill="#fff" stroke="none"/>
+<g stroke-dasharray="4 4"><path d="M84 152v87m0 14v83m312-184v87m0 14v83M240 231v86m0 14v83"/></g>
+<path d="m330 106 48-48h36M128 250l-47-47H54m286 155 43 43h31"/><g fill="#2b4bff"><circle cx="330" cy="106" r="3" fill="#fff"/><circle cx="128" cy="250" r="3"/><circle cx="340" cy="358" r="3"/></g>
+<g fill="#f3efe6"><circle cx="425" cy="58" r="14"/><circle cx="43" cy="203" r="14"/><circle cx="425" cy="401" r="14"/></g><g fill="#2b4bff" stroke="none" font-family="monospace" font-size="12" text-anchor="middle"><text x="425" y="62">01</text><text x="43" y="207">02</text><text x="425" y="405">03</text></g></svg>
