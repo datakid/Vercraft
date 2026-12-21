@@ -1,15 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" fill="none" stroke="#2b4bff" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 540" fill="none">
 <defs>
-<pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M1 0v4"/></pattern>
-<pattern id="mesh" width="48" height="24" patternUnits="userSpaceOnUse"><path d="m0 0 48 24M0 24 48 0" stroke-width=".7"/></pattern>
-<g id="plate" stroke-width="1.6"><path fill="#e9edff" d="M84 0v14l156 78 156-78V0Z"/><path fill="url(#shade)" d="M84 0v14l156 78V78Z"/><path fill="#f3efe6" d="m84 0 156-78L396 0 240 78Z"/><path d="M256 77l25-12m4-2 4-2m4-2 4-2" stroke-width="3"/></g>
-<g id="pin"><circle r="5" fill="#f3efe6" stroke-width="2"/></g>
-<path id="cross" d="M-6 0H6M0-6V6"/>
+ <linearGradient id="side"><stop stop-color="#b9ceff"/><stop offset=".49" stop-color="#88a6ff"/><stop offset=".51" stop-color="#6389ff"/><stop offset="1" stop-color="#adcaff"/></linearGradient>
+ <linearGradient id="glass" x2=".9" y2="1"><stop stop-color="#759bff" stop-opacity=".8"/><stop offset=".6" stop-color="#2a50f8" stop-opacity=".8"/><stop offset="1" stop-color="#789eff"/></linearGradient>
+ <path id="plate" d="M-141-7 -14-74Q0-81 14-74L141-7Q154 0 141 7L14 74Q0 81-14 74L-141 7Q-154 0-141-7Z"/>
+ <path id="edge" d="M-147.5 0v12q0 4 6.5 7L-14 86Q0 93 14 86L141 19q6.5-3 6.5-7V0"/>
+ <g id="layer" stroke="#d4e5ff" stroke-width="1.4"><use href="#edge" fill="#2244de"/><use href="#plate" fill="url(#glass)"/><use href="#plate" transform="scale(.89)" stroke-opacity=".55" stroke-dasharray="3 4" stroke-width="1"/><path d="M0 78v11"/><path d="M-130 12l19 10m6 3 5 3" stroke-width="2.6" stroke-linecap="round"/></g>
+ <g id="node" stroke="#dceaff"><circle r="5" fill="#375fff"/><circle r="1.6" fill="white" stroke="none"/></g>
+ <g id="traces" stroke="#bbd5ff" stroke-opacity=".79"><path d="M104 267 58 243V191L-15 152M128 280 40 326H-10M174 398 84 445H-10M138 377 63 417M167 147 83 103V77M126 171 -15 97M91 248 23 212H-5"/><use href="#node" x="58" y="243"/><use href="#node" x="83" y="77"/><use href="#node" x="63" y="417"/><use href="#node" x="40" y="326"/></g>
 </defs>
-<g stroke-width=".8" opacity=".65"><path stroke-dasharray="4 5" d="M84 76v315M396 76v315M240 20v435M162 100v313M318 100v313"/><path d="m34 349 412-206M34 143l412 206M34 238l412 206M34 444l412-206M34 51l412 206M34 257 446 51"/><use href="#cross" x="84" y="366"/><use href="#cross" x="396" y="366"/><use href="#cross" x="240" y="51"/><use href="#cross" x="240" y="438"/></g>
-<use href="#plate" y="336"/><path d="m84 336 156-78 156 78-156 78z" fill="url(#mesh)"/>
-<use href="#plate" y="239"/><g stroke-width="2"><path d="m141 240 100 50 100-50M186 217l101 50m-93 0 100-50M240 242l-50 25"/><use href="#pin" x="141" y="240"/><use href="#pin" x="241" y="290"/><use href="#pin" x="341" y="240"/><use href="#pin" x="194" y="267"/><use href="#pin" x="287" y="267"/><use href="#pin" x="237" y="242"/></g>
-<use href="#plate" y="139"/><path fill="#2b4bff" d="m84 139 156-78 156 78-156 78z"/><path stroke="#f3efe6" opacity=".7" d="m96 139 144-72 144 72-144 72z"/><path d="m210 103-22 80 133-29z" fill="#fff" stroke="none"/>
-<g stroke-dasharray="4 4"><path d="M84 152v87m0 14v83m312-184v87m0 14v83M240 231v86m0 14v83"/></g>
-<path d="m330 106 48-48h36M128 250l-47-47H54m286 155 43 43h31"/><g fill="#2b4bff"><circle cx="330" cy="106" r="3" fill="#fff"/><circle cx="128" cy="250" r="3"/><circle cx="340" cy="358" r="3"/></g>
-<g fill="#f3efe6"><circle cx="425" cy="58" r="14"/><circle cx="43" cy="203" r="14"/><circle cx="425" cy="401" r="14"/></g><g fill="#2b4bff" stroke="none" font-family="monospace" font-size="12" text-anchor="middle"><text x="425" y="62">01</text><text x="43" y="207">02</text><text x="425" y="405">03</text></g></svg>
+<use href="#traces"/><use href="#traces" transform="translate(500) scale(-1 1)"/>
+<g stroke="#c8dfff" stroke-dasharray="4 5" opacity=".75"><path d="M250 53V485M8 482 489 226M492 482 11 226M0 313 490 52M500 313 10 52"/><use href="#plate" transform="translate(250 354) scale(1.3)"/></g>
+<g transform="translate(250 354)"><use href="#layer"/></g>
+<g stroke="#e6f2ff" stroke-dasharray="3 4"><path d="M103 181V354M397 181V354M159 219v160M341 219v160M250 204V431"/></g>
+<use href="#layer" x="250" y="267"/>
+<path stroke="white" stroke-dasharray="3 4" d="M250 245v100M159 228v86M341 228v86"/>
+<g transform="translate(250 180)" stroke="white" stroke-width="1.6"><use href="#edge" fill="url(#side)"/><use href="#plate" fill="#fafcff"/><path d="M-57 20 0-36 57 20Z" fill="#2c50fa" stroke="none"/></g>
+<g fill="white"><circle cx="103" cy="310" r="3"/><circle cx="397" cy="225" r="3"/><circle cx="250" cy="302" r="3"/><circle cx="250" cy="390" r="3"/></g>
+</svg>

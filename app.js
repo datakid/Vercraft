@@ -1,11 +1,9 @@
-import {icon} from './icons.js'
+import {workspaces,resetFilters} from './menus.js'
 import {transport} from './transport.js'
 import {vercel} from './api.js'
 import {$,node,button,modal,job,confirmAction,eligible,deleteBatch} from './control.js'
 
-function theme(dark){document.documentElement.classList.toggle('dark',dark);icon($('theme'),dark?'sun':'moon')}
-try{theme(sessionStorage.getItem('vercraft.tab.theme')==='dark')}catch{}
-$('theme').onclick=()=>{const dark=!document.documentElement.classList.contains('dark');theme(dark);try{sessionStorage.setItem('vercraft.tab.theme',dark?'dark':'light')}catch{}}
+
 $('show').onclick=()=>{const show=$('token').type==='password';$('token').type=show?'text':'password';$('show').setAttribute('aria-label',show?'Hide token':'Show token');$('show').style.color=show?'var(--blue)':''}
 $('help').onclick=()=>modal('Keyboard shortcuts',node('pre','/        Search deployments\nj / k    Next / previous row\nx        Toggle selection\nShift    Click to select a range\nDelete   Review selected deletions\nEsc      Close dialog or drawer'),node('p','Connect and select a project to use these shortcuts. Presets replace your selection. Only loaded matches are selected.'))
 $('activity').onclick=()=>$('drawer').hidden=!$('drawer').hidden
@@ -26,7 +24,7 @@ $('connect').onsubmit=async e=>{
  try{
   const base=vercel(net),first=id?{items:[{id,name:id}]}:await base.teams()
   const teams=first.items.length?first.items:[{id:'',name:'Personal'}]
-  $('teams').replaceChildren(...teams.map(t=>new Option(t.name||t.slug,t.id)))
+  workspaces(teams)
   await openSpace(teams[0].id,true)
   if(first.next)moreTeams(base,first.next)
  }catch(err){net.close();spaces.clear();$('error').textContent=err.message}
@@ -34,7 +32,7 @@ $('connect').onsubmit=async e=>{
 }
 async function moreTeams(api,cursor){
  const task=job('Workspaces'),seen=new Set()
- try{while(cursor&&!seen.has(cursor)){seen.add(cursor);const page=await api.teams(cursor);for(const t of page.items)$('teams').add(new Option(t.name||t.slug,t.id));cursor=page.next}task.finish('Loaded')}catch(e){task.finish(e.message,true)}
+ try{while(cursor&&!seen.has(cursor)){seen.add(cursor);const page=await api.teams(cursor);workspaces(page.items,true);cursor=page.next}task.finish('Loaded')}catch(e){task.finish(e.message,true)}
 }
 $('exit').onclick=()=>{if(!mutating||confirm('Disconnect? Pending work will stop. Submitted operations may still complete.')){net.close();location.reload()}}
 $('teams').onchange=()=>openSpace($('teams').value,false)
@@ -43,7 +41,7 @@ async function openSpace(id,initial){
  if(!spaces.has(id))spaces.set(id,{api:vercel(net,id),projects:new Map()})
  const w=workspace=spaces.get(id);projects();update()
  if(w.loaded||w.busy)return
- w.busy=true;const task=job('Projects · '+$('teams').selectedOptions[0].text)
+ w.busy=true;const task=job('Projects · '+$('teams').textContent)
  const seen=new Set()
  try{
   do{
@@ -67,7 +65,7 @@ $('filter').oninput=projects
 $('browse').onclick=()=>$('console').classList.remove('chosen')
 function choose(item){
  p=item;projects();$('console').classList.add('chosen');$('details').classList.remove('open')
- for(const k of ['search','state','target','days'])$(k).value=''
+ $('search').value=$('days').value='';resetFilters()
  query='';switchView()
 }
 function switchView(){
@@ -216,7 +214,7 @@ function review(project,action,items){
 document.addEventListener('keydown',e=>{
  if($('dialog').open)return
  if(e.key==='Escape'){$('drawer').hidden=true;$('details').classList.remove('open');document.activeElement.blur();return}
- if(!p||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input:not([type=checkbox]),select'))return
+ if(!p||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input:not([type=checkbox]),.picker,.menu button'))return
  const i=rows.findIndex(d=>d.id===focus)
  if(e.key==='/'){e.preventDefault();$('search').focus()}
  if(e.key==='Delete')$('delete').click()

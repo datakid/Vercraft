@@ -2,6 +2,12 @@
 
 Independent static Vercel deployment manager adapted from https://github.com/datakid/Vercraft. Serve `/index.html` on a dedicated trusted HTTPS origin or localhost. No URL parameters, build step, package manager, third-party runtime, proxy or configured public deployment. Keep the existing CSP and add `Content-Security-Policy: frame-ancestors 'none'` as an HTTP header. Self-hosted Instrument Sans and JetBrains Mono licenses are included.
 
+## Interface
+
+This workspace contains the active static app from upstream revision `d44ef6b` with a visual refresh. `mark.svg` is shared by the header and favicon. `stack.svg` is a static blueprint illustration. `polish.css` extends the layout in `console.css` without changing the virtual row height. The desktop console retains Projects, Deployments and Deployment details, with compact layouts for smaller screens.
+
+`appearance.js` applies System (default), Light or Dark before paint and tracks OS changes in System mode. `menus.js` provides the theme, workspace, environment and status pickers. Use arrows, Home/End, Enter or Space, and Escape. No additional external dependencies. Check both themes, keyboard navigation, mobile layout and scrolling with a populated workspace before release; no comparative speed benchmark has been run for this refresh.
+
 ## Use
 
 Connect with a short-lived Vercel access token of minimal scope. An optional team ID bypasses discovery. Requests go directly to api.vercel.com without cookies, redirects or HTTP caching. Use only on an origin you trust; injected scripts and browser extensions may access sensitive data. The token, deployment data, selections, logs and activity stay in memory until reload or disconnect. Only the theme preference uses sessionStorage (`vercraft.tab.theme`). Legacy tab progress is not read, overwritten or replayed.
