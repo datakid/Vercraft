@@ -21,7 +21,7 @@ export function transport(token,countdown){
   return run=>new Promise((resolve,reject)=>{queue.push({resolve,reject,run});pump()})
  }
  const reads=pool(6),writes=pool(4)
- function request(path,method='GET',body,stopped=()=>false){
+ function request(path,method='GET',body,stopped=()=>false,binary=false){
   return (method==='GET'?reads:writes)(async()=>{
    let failures=0,limits=0
    for(;;){
@@ -32,6 +32,7 @@ export function transport(token,countdown){
      response=await fetch('https://api.vercel.com/'+path,{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,credentials:'omit',redirect:'error',cache:'no-store',signal})
      if(response.status===429){pause(response.headers,++limits);continue}
      if(response.ok&&method==='DELETE')return
+     if(binary&&response.ok)return new Uint8Array(await response.arrayBuffer())
      text=await response.text()
     }catch(e){if(signal.aborted)throw e;if(response?.status===403)throw Object.assign(Error('403: Access denied'),{status:403});response=null}
     if((!response||response.status>=500)&&method!=='POST'&&failures<3){await sleep(500*2**failures++);continue}

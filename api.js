@@ -17,6 +17,7 @@ export function vercel(net,team=''){
   return {items:data[key],next:data.pagination?.next||null}
  }
  return {
+  files:(id,file,path)=>file?call('v8/deployments/'+enc(id)+'/files/'+enc(file)+'?path='+enc(path),'GET',undefined,undefined,true):call('v6/deployments/'+enc(id)+'/files'),
   teams:until=>page('v2/teams','teams',{until}),
   projects:from=>page('v10/projects','projects',{from}),
   project:id=>call('v9/projects/'+enc(id)),

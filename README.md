@@ -16,6 +16,12 @@ Choose a project to load its first 100 deployments. Additional pages stream into
 
 Use `/` to search, `j` and `k` to move, `x` to toggle, shift-click for ranges and Delete to review. Presets replace selection among loaded matches, not the entire account. Keep latest N skips the first N matches before selecting eligible rows. Selections persist within a project across filters; review hidden IDs before confirming. Open Activity for operations, logs, progress and retries.
 
+## Source commands restored on 5bf0bee
+
+Focus a row, then press D for a local, uncompressed ZIP or C to compare it to the next strictly older deployment in the project, independent of filters. Results appear in Activity. `source.js` loads only on demand. Comparison uses paths, file IDs and modes, not a byte-by-byte diff. Both commands depend on Vercel exposing regular files with IDs; the tree is not necessarily a full Git checkout. Non-file entries and files without IDs are skipped. A failed file read cancels the archive. ZIP limits: 65,534 files and 256 MiB including local headers. Source contents stay in the browser; keep downloaded archives private.
+
+Reconstruction benchmark: nine alternating-order runs per version after warm-up using mocked API responses and 1,000 deployments in Chromium. All 11 median timings were within the 10% slowdown limit, worst +6.90% for connection. The capture wrapper timed out waiting for its completion selector but logged every median. Comparison and ZIP structure/binary smoke checks used fixtures. Verify with a disposable Vercel project before relying on recovery. Not tested during concurrent downloads.
+
 ## Operations
 
 Six parallel reads and four mutations share a 429 pause, using exposed retry/reset headers or exponential backoff. Non-idempotent POSTs are not automatically replayed after ambiguous failures. Deployment lists use v6 with until; projects use v10 with from. The public Vercel SDK exposes from and until on projects but no file size on FileTree, so Space is omitted.

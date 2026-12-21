@@ -219,6 +219,11 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'){e.preventDefault();$('search').focus()}
  if(e.key==='Delete')$('delete').click()
  if(e.key==='x')toggle(i,false)
+ if(i>=0&&!e.repeat&&['d','D','c','C'].includes(e.key)){
+  const d=rows[i],api=p.api,zip=e.key.toLowerCase()==='d',task=job((zip?'Source ZIP':'Compare')+' · '+d.id)
+  $('drawer').hidden=false
+  import('./source.js').then(m=>m.run(api,d,zip,task)).then(text=>task.finish(text),err=>task.finish(err.message,true))
+ }
  if((e.key==='j'||e.key==='k')&&rows.length){
   const next=Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1))),box=$('viewport');focus=rows[next].id
   if(next*36<box.scrollTop)box.scrollTop=next*36
