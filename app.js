@@ -5,7 +5,7 @@ import {$,node,button,modal,job,confirmAction,eligible,deleteBatch} from './cont
 
 
 $('show').onclick=()=>{const show=$('token').type==='password';$('token').type=show?'text':'password';$('show').setAttribute('aria-label',show?'Hide token':'Show token');$('show').style.color=show?'var(--blue)':''}
-$('help').onclick=()=>modal('Keyboard shortcuts',node('pre','/        Search deployments\nj / k    Next / previous row\nx        Toggle selection\nShift    Click to select a range\nDelete   Review selected deletions\nEsc      Close dialog or drawer'),node('p','Connect and select a project to use these shortcuts. Presets replace your selection. Only loaded matches are selected.'))
+$('help').onclick=()=>modal('Keyboard shortcuts',node('pre','/        Search deployments\nj / k    Next / previous row\nx        Toggle selection\nShift    Click to select a range\nd        Download source ZIP\nc        Compare with previous deployment\nDelete   Review selected deletions\nEsc      Close dialog or drawer'),node('p','Connect and select a project to use these shortcuts. Presets replace your selection. Only loaded matches are selected.'))
 $('activity').onclick=()=>$('drawer').hidden=!$('drawer').hidden
 $('close').onclick=()=>$('drawer').hidden=true
 let net,workspace,p,view,rows=[],focus,anchor,query='',searchTimer,mutating=false,selectable=0,checked=0
@@ -177,9 +177,15 @@ function details(){
   const task=job('Logs · '+d.id);$('drawer').hidden=false
   try{const text=await project.api.logs(d.id);task.finish('Loaded');task.box.append(node('pre',text||'No logs available'))}catch(e){task.finish(e.message,true)}
  }))
+ box.append(button('Download source',()=>source(project.api,d,true)),button('Compare with previous',()=>source(project.api,d,false)))
  const actions=['Redeploy'];if(d.id!==p.live&&d.status==='Ready')actions.unshift(d.env==='Production'?'Rollback':'Promote')
  if(eligible(p,d))actions.push('Delete')
  for(const a of actions){const b=button(a,()=>review(project,a,[d]),a==='Delete'?'danger':'');b.disabled=mutating;box.append(b)}
+}
+function source(api,d,zip){
+ const task=job((zip?'Source ZIP':'Compare')+' · '+d.id)
+ $('drawer').hidden=false
+ import('./source.js').then(m=>m.run(api,d,zip,task)).then(text=>task.finish(text),err=>task.finish(err.message,true))
 }
 function changed(project,d,restore=false){
  if(d){
@@ -220,9 +226,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Delete')$('delete').click()
  if(e.key==='x')toggle(i,false)
  if(i>=0&&!e.repeat&&['d','D','c','C'].includes(e.key)){
-  const d=rows[i],api=p.api,zip=e.key.toLowerCase()==='d',task=job((zip?'Source ZIP':'Compare')+' · '+d.id)
-  $('drawer').hidden=false
-  import('./source.js').then(m=>m.run(api,d,zip,task)).then(text=>task.finish(text),err=>task.finish(err.message,true))
+  source(p.api,rows[i],e.key.toLowerCase()==='d')
  }
  if((e.key==='j'||e.key==='k')&&rows.length){
   const next=Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1))),box=$('viewport');focus=rows[next].id

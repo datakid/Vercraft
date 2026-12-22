@@ -20,6 +20,18 @@ async function tree(api,id){
  return {files,skipped}
 }
 
+function decode(bytes){
+ let text
+ try{
+  const data=JSON.parse(new TextDecoder().decode(bytes))?.data
+  if(typeof data!=='string')return bytes
+  text=atob(data)
+ }catch{return bytes}
+ const out=new Uint8Array(text.length)
+ for(let i=0;i<text.length;i++)out[i]=text.charCodeAt(i)
+ return out
+}
+
 async function compare(api,d,task){
  const page=await api.deployments(d.project,{until:d.created})
  const prev=page.items.find(row=>row.created<d.created&&row.id!==d.id)
@@ -56,7 +68,7 @@ async function download(api,d,task){
    if(failed)return
    const name=encoder.encode(path)
    if(name.length>65535)throw Error('Path too long')
-   const bytes=await api.files(d.id,uid,path)
+   const bytes=decode(await api.files(d.id,uid,path))
    if(failed)return
    if(offset+bytes.length+name.length+30>268435456)throw Error('Archive exceeds 256 MiB source limit')
    let crc=-1
