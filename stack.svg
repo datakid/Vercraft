@@ -6,6 +6,9 @@
  <radialGradient id="glow" cx=".5" cy=".92" r=".62"><stop stop-color="#9bb335" stop-opacity=".38"/><stop offset="1" stop-color="#9bb335" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="500" height="540" fill="url(#glow)"/>
+<path d="M250 26V492" stroke="#efeee4" stroke-opacity=".07"/>
+<path d="M120 411H380M86 330H414" stroke="#efeee4" stroke-opacity=".06" stroke-dasharray="2 6"/>
+<path d="M50 492v5M70 492v9M90 492v5M110 492v9M130 492v5M150 492v9M170 492v5M190 492v9M210 492v5M230 492v9M250 492v14M270 492v9M290 492v5M310 492v9M330 492v5M350 492v9M370 492v5M390 492v9M410 492v5M430 492v9M450 492v5" stroke="#efeee4" stroke-opacity=".16"/>
 <g mask="url(#m)" stroke="#cfe36a" stroke-width="1">
  <use href="#v" opacity=".52"/><use href="#v" transform="translate(250 492) scale(.955) translate(-250 -492)" opacity=".3"/>
  <use href="#v" transform="translate(250 492) scale(.912) translate(-250 -492)" opacity=".46"/><use href="#v" transform="translate(250 492) scale(.871) translate(-250 -492)" opacity=".28"/>
@@ -23,7 +26,11 @@
 </g>
 <circle cx="250" cy="492" r="206" stroke="#efeee4" stroke-opacity=".1" stroke-dasharray="1.5 7" stroke-linecap="round"/>
 <circle cx="250" cy="492" r="140" stroke="#efeee4" stroke-opacity=".07"/>
-<path d="M40 492H460" stroke="#efeee4" stroke-opacity=".1"/>
+<circle cx="418.7" cy="373.9" r="3" stroke="#cfe36a" stroke-opacity=".55"/>
+<circle cx="81.3" cy="373.9" r="3" stroke="#cfe36a" stroke-opacity=".55"/>
+<path d="M40 492H460" stroke="#efeee4" stroke-opacity=".14"/>
+<path d="M24 40V24h16M460 24h16v16M24 500v16h16M460 516h16v-16" stroke="#efeee4" stroke-opacity=".26"/>
+<text x="34" y="526" font-family="ui-monospace,monospace" font-size="10" letter-spacing="1.4" fill="#efeee4" fill-opacity=".42">N = 26</text>
 <circle cx="250" cy="492" r="4.5" fill="#cfe36a"/>
 <circle cx="250" cy="492" r="11" stroke="#cfe36a" stroke-opacity=".4"/>
 <path d="M456 74h12M462 68v12M30 470h10M35 465v10" stroke="#efeee4" stroke-opacity=".3"/>
