@@ -177,7 +177,7 @@ function details(){
   const task=job('Logs · '+d.id);$('drawer').hidden=false
   try{const text=await project.api.logs(d.id);task.finish('Loaded');task.box.append(node('pre',text||'No logs available'))}catch(e){task.finish(e.message,true)}
  }))
- box.append(button('Download source',()=>source(project.api,d,true)),button('Compare with previous',()=>source(project.api,d,false)))
+ box.append(button('Download source',()=>source(project.api,d,true),'accent'),button('Compare with previous',()=>source(project.api,d,false),'quiet'))
  const actions=['Redeploy'];if(d.id!==p.live&&d.status==='Ready')actions.unshift(d.env==='Production'?'Rollback':'Promote')
  if(eligible(p,d))actions.push('Delete')
  for(const a of actions){const b=button(a,()=>review(project,a,[d]),a==='Delete'?'danger':'');b.disabled=mutating;box.append(b)}

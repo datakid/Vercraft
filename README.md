@@ -1,12 +1,12 @@
 # Vercraft
 
-Independent static Vercel deployment manager adapted from https://github.com/datakid/Vercraft. Serve `/index.html` on a dedicated trusted HTTPS origin or localhost. No URL parameters, build step, package manager, third-party runtime, proxy or configured public deployment. Keep the existing CSP and add `Content-Security-Policy: frame-ancestors 'none'` as an HTTP header. Self-hosted Instrument Sans and JetBrains Mono licenses are included.
+Independent static Vercel deployment manager adapted from https://github.com/datakid/Vercraft. Serve `/index.html` on a dedicated trusted HTTPS origin or localhost. No URL parameters, build step, package manager, third-party runtime, proxy or configured public deployment. Keep the existing CSP and add `Content-Security-Policy: frame-ancestors 'none'` as an HTTP header. Self-hosted Instrument Sans, JetBrains Mono and Instrument Serif licenses are included (`sans-OFL.txt`, `mono-OFL.txt`, `serif-OFL.txt`).
 
 ## Interface
 
-This workspace contains the active static app from upstream revision `d44ef6b` with a visual refresh. `mark.svg` is shared by the header and favicon. `stack.svg` is a static blueprint illustration. `polish.css` extends the layout in `console.css` without changing the virtual row height. The desktop console retains Projects, Deployments and Deployment details, with compact layouts for smaller screens.
+This workspace contains the active static app from upstream revision `d44ef6b` plus the source commands and a visual pass. `mark.svg` is a cream tile with a two-tone V, shared by the header and favicon. `stack.svg` is a static blueprint illustration. `grain.svg` is a tiled noise overlay applied at low opacity by `polish.css`. `polish.css` restyles `console.css` without changing the virtual row height: warm paper palette (ink `#1a1813`, cobalt `#2743f0`), Instrument Serif display headings, mono uppercase labels, hard offset panel shadow, ink-fill button hover and a blue accent for Download source. `serif.ttf` is self-hosted. The desktop console retains Projects, Deployments and Deployment details, with compact layouts for smaller screens.
 
-`appearance.js` applies System (default), Light or Dark before paint and tracks OS changes in System mode. `menus.js` provides the theme, workspace, environment and status pickers. Use arrows, Home/End, Enter or Space, and Escape. No additional external dependencies. Check both themes, keyboard navigation, mobile layout and scrolling with a populated workspace before release; no comparative speed benchmark has been run for this refresh.
+`appearance.js` applies System (default), Light or Dark before paint and tracks OS changes in System mode. `menus.js` provides the theme, workspace, environment and status pickers. Use arrows, Home/End, Enter or Space, and Escape. No additional external dependencies. The connect screen was checked in desktop and mobile viewports; dark theme, keyboard navigation, populated console rows, details buttons and scrolling still need a pass with real data before release. No comparative speed benchmark has been run for the visual refresh.
 
 ## Use
 
