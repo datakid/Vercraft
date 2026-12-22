@@ -15,7 +15,12 @@ async function tree(api,id){
    }else skipped++
   }
  }
- visit(await api.files(id),'')
+ let listing
+ try{listing=await api.files(id)}catch(e){
+  if(/file tree not found/i.test(e.message))throw Error('Vercel keeps a file tree only for deployments uploaded with the Vercel CLI or API; this one has none')
+  throw e
+ }
+ visit(listing,'')
  if(!files.size)throw Error('No downloadable files exposed for '+id)
  return {files,skipped}
 }
